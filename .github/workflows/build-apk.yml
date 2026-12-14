@@ -1,0 +1,50 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project if uploaded as zip
+        run: |
+          if [ -f naqsh_app.zip ]; then
+            unzip -q -o naqsh_app.zip -d _src
+            cp -r _src/naqsh_app/. .
+            rm -rf _src
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project
+        run: |
+          flutter create . --platforms=android --org app.naqsh --project-name naqsh
+          rm -rf test
+          cp -r android_res/* android/app/src/main/res/
+
+      - name: Configure app name and permissions
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="naqsh"/android:label="نقش"/' "$M"
+          sed -i '0,/<application/s##<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n    <application android:requestLegacyExternalStorage="true"#' "$M"
+
+      - run: flutter pub get
+
+      - run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: naqsh-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
