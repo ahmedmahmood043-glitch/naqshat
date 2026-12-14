@@ -40,6 +40,24 @@ jobs:
           sed -i 's/android:label="naqsh"/android:label="نقش"/' "$M"
           sed -i '0,/<application/s##<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n    <application android:requestLegacyExternalStorage="true"#' "$M"
 
+      - name: Use compileSdk 36 for all plugins
+        run: |
+          cat > android/fix_sdk.gradle <<'EOF'
+          subprojects { p ->
+              def fix = { q ->
+                  if (q.extensions.findByName('android') != null) {
+                      q.android.compileSdk = 36
+                  }
+              }
+              if (p.state.executed) { fix(p) } else { p.afterEvaluate { fix(p) } }
+          }
+          EOF
+          if [ -f android/build.gradle.kts ]; then
+            { echo 'apply(from = "fix_sdk.gradle")'; cat android/build.gradle.kts; } > b.tmp && mv b.tmp android/build.gradle.kts
+          else
+            { echo "apply from: 'fix_sdk.gradle'"; cat android/build.gradle; } > b.tmp && mv b.tmp android/build.gradle
+          fi
+
       - run: flutter pub get
 
       - run: flutter build apk --release
